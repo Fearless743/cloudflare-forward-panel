@@ -178,6 +178,38 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if parts[:1] == ["zones"] and len(parts) == 3 and parts[2] == "dns_records":
+            # 模拟 Cloudflare：CNAME 不能与 A/AAAA 同名共存，创建时按已存在类型返回冲突错误码。
+            record_type = str(body.get("type", "")).upper()
+            name = str(body.get("name", "")).lower()
+            same_name = [
+                r
+                for r in state["dns"].values()
+                if r["zone_id"] == parts[1] and str(r.get("name", "")).lower() == name
+            ]
+            cname_exists = any(
+                str(r.get("type", "")).upper() == "CNAME" for r in same_name
+            )
+            ip_exists = any(
+                str(r.get("type", "")).upper() in ("A", "AAAA") for r in same_name
+            )
+            if (record_type in ("A", "AAAA") and cname_exists) or (
+                record_type == "CNAME" and (cname_exists or ip_exists)
+            ):
+                code = 81054 if cname_exists else 81053
+                message = (
+                    "A CNAME record with that host already exists."
+                    if code == 81054
+                    else "An A, AAAA, or CNAME record with that host already exists."
+                )
+                self._send(
+                    400,
+                    {
+                        "success": False,
+                        "errors": [{"code": code, "message": message}],
+                        "result": None,
+                    },
+                )
+                return
             record = dict(body)
             record["id"] = next_id("dns", "dns_seq")
             record["zone_id"] = parts[1]
@@ -728,6 +760,34 @@ def main():
             state["dns"].get(changed["dns_record_id"]),
         )
         check("old dns removed", dns_id not in state["dns"])
+        same_host = [
+            r for r in state["dns"].values() if r["name"] == changed["hostname"]
+        ]
+        check(
+            "cname->a leaves single dns",
+            len(same_host) == 1 and same_host[0]["id"] == changed["dns_record_id"],
+            same_host,
+        )
+
+        # 再改回域名：CNAME 与 A 同名冲突时应自动收敛（81053）
+        changed_back = req(
+            "PUT",
+            f"/api/forward-rules/{rule2['id']}",
+            {"origin_port": 9090, "origin_host": "target.example.com", "enabled": True},
+        )["result"]
+        check(
+            "dns type changed back to CNAME",
+            state["dns"][changed_back["dns_record_id"]]["type"] == "CNAME",
+            state["dns"].get(changed_back["dns_record_id"]),
+        )
+        same_host = [
+            r for r in state["dns"].values() if r["name"] == changed_back["hostname"]
+        ]
+        check(
+            "a->cname leaves single dns",
+            len(same_host) == 1 and same_host[0]["id"] == changed_back["dns_record_id"],
+            same_host,
+        )
 
         # 删除 rule1：共享规则保留 rule2
         req("DELETE", f"/api/forward-rules/{rule1['id']}")

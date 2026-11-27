@@ -2260,6 +2260,23 @@ fn log_dns_cleanup_delete(context: &str, dns_id: &str, err: &CfError) {
     }
 }
 
+/// Cloudflare 创建 DNS 记录时「同名记录冲突」的错误。
+/// 类型切换（A/AAAA ↔ CNAME）时旧记录仍在，CF 会按已存在的类型返回不同错误码，
+/// 不能只识别 81053，否则编辑规则改类型会直接失败。
+/// 注意：81056 表示同名 NS 记录冲突（子域委托），不做自动收敛，避免误删 NS 记录。
+fn is_dns_name_conflict_error(err: &CfError) -> bool {
+    let msg = err.to_string();
+    if ["81053", "81054", "81055", "81057"]
+        .iter()
+        .any(|code| msg.contains(code))
+    {
+        return true;
+    }
+    let lower = msg.to_ascii_lowercase();
+    lower.contains("record with that host already exists")
+        || lower.contains("record already exists")
+}
+
 async fn create_dns_record_adopting_existing(
     client: &Client,
     zone_id: &str,
@@ -2268,11 +2285,11 @@ async fn create_dns_record_adopting_existing(
     match client.create_dns_record(zone_id, desired).await {
         Ok(record) => Ok(record),
         Err(err) => {
-            let msg = err.to_string();
-            if !msg.contains("81053") {
+            if !is_dns_name_conflict_error(&err) {
                 return Err(err);
             }
-            // 已存在同名冲突记录（常见于手工创建/残留/DB 丢失 dns_record_id）：尝试收敛到面板期望状态。
+            // 已存在同名冲突记录（类型切换时旧记录未删、手工创建/残留、DB 丢失 dns_record_id）：
+            // 尝试收敛到面板期望状态。
             let records = client.list_dns_records(zone_id, "").await?;
             let mut same_name: Vec<DnsRecord> = records
                 .into_iter()
@@ -2616,7 +2633,8 @@ async fn repair_rule_dns_record(
     }
 
     // 类型变化（A/AAAA/CNAME）无法可靠原地修改：新建后删除旧记录。
-    // 81053 场景下 create_dns_record_adopting_existing 会清理同名冲突并收敛到期望记录。
+    // 同名冲突（81053/81054/81055/81057）场景下 create_dns_record_adopting_existing
+    // 会清理旧类型记录并收敛到期望记录。
     let created = create_dns_record_adopting_existing(
         client,
         &row.zone_id,
@@ -3444,6 +3462,28 @@ mod tests {
         assert_eq!(detect_dns_record_type("192.0.2.1"), "A");
         assert_eq!(detect_dns_record_type("2001:db8::1"), "AAAA");
         assert_eq!(detect_dns_record_type("origin.example.com"), "CNAME");
+    }
+
+    #[test]
+    fn detects_dns_name_conflict_errors() {
+        for msg in [
+            "[81053] An A, AAAA, or CNAME record with that host already exists.",
+            "[81054] A CNAME record with that host already exists.",
+            "[81055] An AAAA record with that host already exists.",
+            "[81057] The record already exists.",
+            "A CNAME record with that host already exists.",
+        ] {
+            assert!(
+                is_dns_name_conflict_error(&CfError::Api(msg.to_string())),
+                "应识别同名冲突: {msg}"
+            );
+        }
+        assert!(!is_dns_name_conflict_error(&CfError::Api(
+            "[10000] Authentication error".to_string()
+        )));
+        assert!(!is_dns_name_conflict_error(&CfError::Api(
+            "[81056] NS records with that host already exist.".to_string()
+        )));
     }
 
     #[test]
