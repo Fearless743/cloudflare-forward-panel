@@ -44,6 +44,7 @@ state = {
     "rs_seq": 0,
     "rule_seq": 0,
     "dns": {},
+    "dns_deleted_at": {},
     "dns_seq": 0,
     "settings": {},
     "last_auth": "",
@@ -192,10 +193,21 @@ class Handler(BaseHTTPRequestHandler):
             ip_exists = any(
                 str(r.get("type", "")).upper() in ("A", "AAAA") for r in same_name
             )
-            if (record_type in ("A", "AAAA") and cname_exists) or (
-                record_type == "CNAME" and (cname_exists or ip_exists)
+            # 模拟 Cloudflare 最终一致性：删除后短时间内节点仍能看到旧记录，
+            # 立刻创建异类型记录仍会报冲突（CNAME -> A/AAAA 最明显）。
+            deleted = state["dns_deleted_at"].get(name)
+            stale_conflict = (
+                deleted is not None
+                and deleted["type"] != record_type
+                and time.time() - deleted["at"] < 2
+            )
+            if (
+                stale_conflict
+                or (record_type in ("A", "AAAA") and cname_exists)
+                or (record_type == "CNAME" and (cname_exists or ip_exists))
             ):
-                code = 81054 if cname_exists else 81053
+                stale_cname = deleted is not None and deleted["type"] == "CNAME"
+                code = 81054 if cname_exists or stale_cname else 81053
                 message = (
                     "A CNAME record with that host already exists."
                     if code == 81054
@@ -309,7 +321,12 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0].replace("/client/v4", "")
         parts = [p for p in path.split("/") if p]
         if parts[:1] == ["zones"] and len(parts) == 4 and parts[2] == "dns_records":
-            state["dns"].pop(parts[3], None)
+            removed = state["dns"].pop(parts[3], None)
+            if removed:
+                state["dns_deleted_at"][str(removed.get("name", "")).lower()] = {
+                    "type": str(removed.get("type", "")).upper(),
+                    "at": time.time(),
+                }
             self._cf({"id": parts[3]})
             return
         if parts[:1] == ["zones"] and len(parts) == 4 and parts[2] == "rulesets":
@@ -786,6 +803,26 @@ def main():
         check(
             "a->cname leaves single dns",
             len(same_host) == 1 and same_host[0]["id"] == changed_back["dns_record_id"],
+            same_host,
+        )
+
+        # CNAME -> AAAA：81054 在删除后短暂无同步时仍会出现，需重试后成功
+        changed_v6 = req(
+            "PUT",
+            f"/api/forward-rules/{rule2['id']}",
+            {"origin_port": 9090, "origin_host": "2001:db8::1", "enabled": True},
+        )["result"]
+        check(
+            "cname->aaaa after conflict retry",
+            state["dns"][changed_v6["dns_record_id"]]["type"] == "AAAA",
+            state["dns"].get(changed_v6["dns_record_id"]),
+        )
+        same_host = [
+            r for r in state["dns"].values() if r["name"] == changed_v6["hostname"]
+        ]
+        check(
+            "cname->aaaa leaves single dns",
+            len(same_host) == 1 and same_host[0]["id"] == changed_v6["dns_record_id"],
             same_host,
         )
 

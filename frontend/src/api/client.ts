@@ -28,7 +28,7 @@ export interface User {
 
 const api = axios.create({
   baseURL: '/api',
-  timeout: 30000,
+  timeout: 60000, // DNS 类型切换需等待 Cloudflare 节点同步，后端最长约 30 秒
 })
 
 // 请求拦截器 - 自动添加 token

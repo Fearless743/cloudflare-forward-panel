@@ -2277,6 +2277,40 @@ fn is_dns_name_conflict_error(err: &CfError) -> bool {
         || lower.contains("record already exists")
 }
 
+/// Cloudflare DNS 删除存在最终一致性：节点同步可能延迟数秒甚至数十秒，
+/// 删除同名 CNAME 后立刻创建 A/AAAA 仍可能命中未同步节点并返回 81054。
+/// 对同名冲突做退避重试（累计等待约 35 秒），配合前端 60 秒请求超时。
+async fn create_dns_record_with_conflict_retry(
+    client: &Client,
+    zone_id: &str,
+    desired: &DnsRecord,
+) -> Result<DnsRecord, CfError> {
+    const RETRY_DELAYS_MS: &[u64] = &[500, 1000, 2000, 4000, 8000, 10000, 10000];
+    let mut last_conflict: Option<CfError> = None;
+    for delay in RETRY_DELAYS_MS {
+        match client.create_dns_record(zone_id, desired).await {
+            Ok(record) => return Ok(record),
+            Err(err) if is_dns_name_conflict_error(&err) => {
+                last_conflict = Some(err);
+                tracing::debug!(
+                    zone_id,
+                    name = %desired.name,
+                    delay_ms = delay,
+                    "[DNS] 同名记录仍冲突，等待 Cloudflare 节点同步后重试"
+                );
+                tokio::time::sleep(std::time::Duration::from_millis(*delay)).await;
+            }
+            Err(err) => return Err(err),
+        }
+    }
+    Err(last_conflict.unwrap_or_else(|| {
+        CfError::Other(format!(
+            "创建 DNS 记录 {} 失败：Cloudflare 同名记录冲突，重试后仍未同步",
+            desired.name
+        ))
+    }))
+}
+
 async fn create_dns_record_adopting_existing(
     client: &Client,
     zone_id: &str,
@@ -2328,12 +2362,13 @@ async fn create_dns_record_adopting_existing(
             }
 
             // 仅剩冲突类型（如 CNAME 与 A/AAAA 互斥）：删除冲突记录后重试创建。
+            // Cloudflare 节点同步有延迟，删除后立刻创建常短暂返回 81054，需要退避重试。
             for conflict in &same_name {
                 if let Err(del_err) = client.delete_dns_record(zone_id, &conflict.id).await {
                     log_dns_cleanup_delete("[DNS] 删除同名冲突记录失败", &conflict.id, &del_err);
                 }
             }
-            client.create_dns_record(zone_id, desired).await
+            create_dns_record_with_conflict_retry(client, zone_id, desired).await
         }
     }
 }
