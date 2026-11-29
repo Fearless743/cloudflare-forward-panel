@@ -4,7 +4,7 @@ import { ReloadOutlined, PlusOutlined, DeleteOutlined, EditOutlined, CopyOutline
 import { getForwardRules, createForwardRule, updateForwardRule, deleteForwardRule, toggleForwardRule, generateOriginCertificate, getLocalZones } from '../api/client'
 import type { ForwardRule, OriginCertificate, LocalZone } from '../types'
 
-const { Title, Text, Paragraph } = Typography
+const { Text, Paragraph } = Typography
 const { TextArea } = Input
 
 function ForwardRules() {
@@ -299,7 +299,7 @@ function ForwardRules() {
       title: '操作',
       key: 'actions',
       render: (_: unknown, record: ForwardRule) => (
-        <Space>
+        <Space className="row-actions">
           <Button type="link" size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)}>
             编辑
           </Button>
@@ -316,14 +316,14 @@ function ForwardRules() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-        <Title level={4} style={{ margin: 0 }}>全局端口转发</Title>
-        <Space wrap>
+      <div className="page-header">
+        <h1 className="page-title">端口转发</h1>
+        <div className="page-actions">
           <Input.Search
             allowClear
             value={keyword}
             placeholder="搜索域名 / 主机名 / 目标地址 / 端口"
-            style={{ width: 260 }}
+            style={{ width: 320 }}
             onChange={(e) => {
               setKeyword(e.target.value)
               setPage(1)
@@ -331,27 +331,16 @@ function ForwardRules() {
           />
           <Button icon={<ReloadOutlined />} onClick={fetchData} loading={loading}>刷新</Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>添加规则</Button>
-        </Space>
+        </div>
       </div>
 
-      <Alert
-        message={
-          <span>
-            同一端口的多条规则会共享一条 Cloudflare Origin Rule。
-            当前已有 <strong>{Object.keys(zonePortCounts).length}</strong> 个域名，共 <strong>{rules.length}</strong> 条规则。
-            创建规则时会自动将 SSL/TLS 设置为 Full 模式。
-          </span>
-        }
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-      />
+      <div className="soft-text" style={{ marginBottom: 24 }}>
+        共 <span className="strong-text">{rules.length}</span> 条规则，分布于 <span className="strong-text">{Object.keys(zonePortCounts).length}</span> 个域名
+      </div>
 
-      {/* 域名使用统计 */}
       {Object.keys(zonePortCounts).length > 0 && (
-        <div style={{ marginBottom: 16 }}>
-          <Text type="secondary">各域名端口使用情况：</Text>
-          <Space style={{ marginTop: 8 }} wrap>
+        <div style={{ marginBottom: 24 }}>
+          <Space wrap>
             {Object.entries(zonePortCounts).map(([name, count]) => {
               // 获取该域名对应的 zone_id
               const zoneRule = rules.find(r => r.zone_name === name)
@@ -520,19 +509,14 @@ function ForwardRules() {
                       <Paragraph><strong>颁发者:</strong> {certificate.issuer}</Paragraph>
                       <Paragraph><strong>过期时间:</strong> {certificate.expires_on}</Paragraph>
                       <Paragraph><strong>类型:</strong> {certificate.request_type}</Paragraph>
-                      <Alert
-                        message="使用说明"
-                        description={
-                          <ol style={{ margin: 0, paddingLeft: 20 }}>
-                            <li>将证书保存为 <code>.pem</code> 或 <code>.crt</code> 文件</li>
-                            <li>配置到 Nginx/Apache 等 Web 服务器</li>
-                            <li>确保 SSL/TLS 模式为 Full（已自动设置）</li>
-                          </ol>
-                        }
-                        type="info"
-                        showIcon
-                        style={{ marginTop: 16 }}
-                      />
+                      <div className="soft-text" style={{ marginTop: 16 }}>
+                        <div className="strong-text" style={{ marginBottom: 8 }}>使用说明</div>
+                        <ol style={{ margin: 0, paddingLeft: 20 }}>
+                          <li>将证书保存为 <code>.pem</code> 或 <code>.crt</code> 文件</li>
+                          <li>配置到 Nginx/Apache 等 Web 服务器</li>
+                          <li>确保 SSL/TLS 模式为 Full（已自动设置）</li>
+                        </ol>
+                      </div>
                     </div>
                   ),
                 },

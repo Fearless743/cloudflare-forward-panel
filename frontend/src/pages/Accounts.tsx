@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Table, Tag, Button, Space, Typography, Modal, Form, Input, Switch, Select, message, Popconfirm, Alert } from 'antd'
+import { Table, Tag, Button, Space, Typography, Modal, Form, Input, Switch, Select, message, Popconfirm } from 'antd'
 import { ReloadOutlined, PlusOutlined, DeleteOutlined, EditOutlined, CheckCircleOutlined } from '@ant-design/icons'
 import { getAccounts, createAccount, updateAccount, deleteAccount, toggleAccount, unblockAccount } from '../api/client'
 import type { CFAccount } from '../types'
 
-const { Title, Text } = Typography
+const { Text } = Typography
 
 function Accounts() {
   const [accounts, setAccounts] = useState<CFAccount[]>([])
@@ -198,7 +198,7 @@ function Accounts() {
       title: '操作',
       key: 'actions',
       render: (_: unknown, record: CFAccount) => (
-        <Space>
+        <Space className="row-actions">
           {record.is_blocked && (
             <Button type="link" size="small" icon={<CheckCircleOutlined />} onClick={() => handleUnblock(record.id)}>
               解除封禁
@@ -223,27 +223,17 @@ function Accounts() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-        <Title level={4} style={{ margin: 0 }}>CF 账号管理</Title>
-        <Space>
+      <div className="page-header">
+        <h1 className="page-title">CF 账号</h1>
+        <div className="page-actions">
           <Button icon={<ReloadOutlined />} onClick={fetchAccounts} loading={loading}>刷新</Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>添加账号</Button>
-        </Space>
+        </div>
       </div>
 
-      <Alert
-        message={
-          <span>
-            当前有 <strong>{activeCount}</strong> 个可用账号，
-            {blockedCount > 0 && <span style={{ color: 'red' }}>{blockedCount} 个已封禁</span>}
-            {blockedCount === 0 && <span>0 个已封禁</span>}。
-            当账号被封禁时会自动切换到下一个可用账号。
-          </span>
-        }
-        type={blockedCount > 0 ? 'warning' : 'info'}
-        showIcon
-        style={{ marginBottom: 16 }}
-      />
+      <div className="soft-text" style={{ marginBottom: 24 }}>
+        可用 <span className="strong-text">{activeCount}</span> 个，已封禁 <span className="strong-text">{blockedCount}</span> 个
+      </div>
 
       <Table
         columns={columns}
@@ -281,8 +271,8 @@ function Accounts() {
               <Form.Item
                 name="api_key"
                 label="API Token"
+                tooltip="支持 cfat_ 或 cfut_；若 cfat_ 报未授权，改用 cfut_ 或 Global API Key"
                 rules={[{ required: true, message: '请输入 API Token' }]}
-                extra="支持 Account API Token（cfat_，Manage account → Account API tokens）或 User API Token（cfut_，My Profile → API Tokens）。若使用 cfat_ 遇到 Origin Rules/DNS「request is not authorized」，请改用 cfut_ 的 User API Token（Zone Resources 包含目标域名）或 Global API Key。"
               >
                 <Input.Password placeholder="cfat_xxx / cfut_xxx" onChange={handleApiKeyChange} />
               </Form.Item>
@@ -321,11 +311,7 @@ function Accounts() {
             </>
           )}
 
-          <Alert
-            type="info"
-            showIcon
-            message="Account API Token 需要至少具备 Zone 读取/编辑、DNS 编辑、Zone Settings 编辑、Account Rulesets 编辑权限。"
-          />
+          <div className="soft-text">Token 需具备 Zone、DNS、Zone Settings 与 Account Rulesets 的编辑权限。</div>
         </Form>
       </Modal>
     </div>

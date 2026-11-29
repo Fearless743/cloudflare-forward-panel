@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Table, Tag, Button, Space, Typography, Modal, Form, Input, Select, Switch, DatePicker, message, Popconfirm } from 'antd'
+import { Table, Tag, Button, Space, Modal, Form, Input, Select, Switch, DatePicker, message, Popconfirm } from 'antd'
 import { ReloadOutlined, PlusOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons'
 import { getUsers, createUser, updateUser, deleteUser, toggleUser } from '../api/client'
 import type { User } from '../types'
 import dayjs from 'dayjs'
 
-const { Title } = Typography
 
 function Users() {
   const [users, setUsers] = useState<User[]>([])
@@ -159,7 +158,7 @@ function Users() {
       title: '操作',
       key: 'actions',
       render: (_: unknown, record: User) => (
-        <Space>
+        <Space className="row-actions">
           <Button type="link" size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)}>
             编辑
           </Button>
@@ -176,12 +175,12 @@ function Users() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-        <Title level={4} style={{ margin: 0 }}>用户管理</Title>
-        <Space>
+      <div className="page-header">
+        <h1 className="page-title">用户管理</h1>
+        <div className="page-actions">
           <Button icon={<ReloadOutlined />} onClick={fetchUsers} loading={loading}>刷新</Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>添加用户</Button>
-        </Space>
+        </div>
       </div>
 
       <Table

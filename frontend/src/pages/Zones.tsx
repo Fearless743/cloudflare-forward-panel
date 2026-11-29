@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Table, Tag, Button, Space, Typography, message, Modal, Select, Alert, Form, Input } from 'antd'
+import { Table, Tag, Button, Space, Typography, message, Modal, Select, Form, Input } from 'antd'
 import { ReloadOutlined, SettingOutlined, TeamOutlined, PlusOutlined } from '@ant-design/icons'
 import { getZones, getUsers, updateZoneUsers, getAccounts, createZone } from '../api/client'
 import type { Zone, User, CFAccount } from '../types'
 
-const { Title, Text } = Typography
+const { Text } = Typography
 
 function Zones() {
   const [zones, setZones] = useState<Zone[]>([])
@@ -201,7 +201,7 @@ function Zones() {
       title: '操作',
       key: 'actions',
       render: (_: unknown, record: Zone) => (
-        <Space>
+        <Space className="row-actions">
           <Button
             type="link"
             icon={<SettingOutlined />}
@@ -223,16 +223,16 @@ function Zones() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-        <Title level={4} style={{ margin: 0 }}>域名列表</Title>
-        <Space>
+      <div className="page-header">
+        <h1 className="page-title">域名管理</h1>
+        <div className="page-actions">
           <Button icon={<ReloadOutlined />} onClick={fetchZones} loading={loading}>
             刷新
           </Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={handleOpenAdd}>
             添加域名
           </Button>
-        </Space>
+        </div>
       </div>
       <Table
         columns={columns}
@@ -253,12 +253,7 @@ function Zones() {
         okButtonProps={{ disabled: saving }}
         width={480}
       >
-        <Alert
-          type="info"
-          showIcon
-          message="所有用户（包括管理员）只能使用分配给自己的域名；未分配的域名不可用。"
-          style={{ marginBottom: 16 }}
-        />
+        <div className="soft-text" style={{ marginBottom: 16 }}>未分配的域名不可用。</div>
         <Select
           mode="multiple"
           style={{ width: '100%' }}
@@ -286,12 +281,9 @@ function Zones() {
         okButtonProps={{ disabled: adding }}
         width={520}
       >
-        <Alert
-          type="warning"
-          showIcon
-          message="此操作只在所选 Cloudflare 账号下创建 Zone，不会修改域名注册商的 NS。添加成功后请自行到注册商处把 NS 改为 Cloudflare 提供的名称服务器。"
-          style={{ marginBottom: 16 }}
-        />
+        <div className="soft-text" style={{ marginBottom: 16 }}>
+          添加后需在注册商处把 NS 改为 Cloudflare 的名称服务器。
+        </div>
         <Form form={addForm} layout="vertical">
           <Form.Item
             name="account_id"
@@ -310,7 +302,6 @@ function Zones() {
           <Form.Item
             name="domain"
             label="根域名"
-            extra="请输入根域名，例如 example.com（不要填写子域名或带协议前缀）"
             rules={[{ required: true, message: '请输入域名' }]}
           >
             <Input placeholder="example.com" />

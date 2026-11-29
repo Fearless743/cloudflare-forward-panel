@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import {
-  Card,
   Form,
   Input,
   Button,
@@ -29,7 +28,7 @@ import {
 } from '../api/client'
 import type { ForwardCheckIssue, ForwardCheckReport, EchReport } from '../api/client'
 
-const { Title, Text } = Typography
+const { Text } = Typography
 
 function formatCheckedAt(value?: string) {
   if (!value) return '-'
@@ -256,16 +255,16 @@ function Settings() {
 
   return (
     <div>
-      <Title level={4} style={{ marginBottom: 24 }}>系统设置</Title>
+      <div className="page-header">
+        <h1 className="page-title">系统设置</h1>
+      </div>
 
-      <Space direction="vertical" size={24} style={{ display: 'flex' }}>
-        <Card title="定时检查 DNS / Origin Rules">
-          <Alert
-            message="定时对比面板中的转发规则与 Cloudflare 侧的 DNS 记录、Origin Rules；一致时不做修改，不一致时按面板配置修改，缺失时自动创建。开启自动修复后会严格以面板为准，面板外手工添加的主机名也会被移除。"
-            type="info"
-            showIcon
-            style={{ marginBottom: 16 }}
-          />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 40 }}>
+        <section>
+          <h2 style={{ fontSize: 18, fontWeight: 600, margin: '0 0 16px' }}>定时检查 DNS / Origin Rules</h2>
+          <div className="soft-text" style={{ marginBottom: 24 }}>
+            按面板配置核对 Cloudflare 侧的 DNS 与 Origin Rules；开启自动修复后，面板外添加的主机名会被移除。
+          </div>
           <Form form={checkForm} layout="vertical">
             <Space size="large" wrap>
               <Form.Item
@@ -379,15 +378,13 @@ function Settings() {
               )}
             </div>
           )}
-        </Card>
+        </section>
 
-        <Card title="自动开启 ECH（Encrypted Client Hello）">
-          <Alert
-            message="开启后，系统会自动为所有已同步域名开启 ECH，并在添加新域名时立即开启。定时巡检会按间隔复核，确保未被外部关闭。个别套餐或权限不支持时会在结果中列出失败原因，不影响其他域名。"
-            type="info"
-            showIcon
-            style={{ marginBottom: 16 }}
-          />
+        <section>
+          <h2 style={{ fontSize: 18, fontWeight: 600, margin: '0 0 16px' }}>ECH（Encrypted Client Hello）</h2>
+          <div className="soft-text" style={{ marginBottom: 24 }}>
+            定时复核已同步域名的 ECH 开关，确保未被外部关闭；不支持的域名会在结果中列出。
+          </div>
           <Form form={echForm} layout="vertical">
             <Space size="large" wrap>
               <Form.Item
@@ -444,27 +441,25 @@ function Settings() {
               }
             />
           )}
-        </Card>
+        </section>
 
-        <Card title="Telegram 通知">
-          <Alert
-            message="配置 Telegram 机器人后，CF 账号异常或定时检查发现不一致时会发送通知"
-            type="info"
-            showIcon
-            style={{ marginBottom: 16 }}
-          />
+        <section>
+          <h2 style={{ fontSize: 18, fontWeight: 600, margin: '0 0 16px' }}>Telegram 通知</h2>
+          <div className="soft-text" style={{ marginBottom: 24 }}>
+            账号异常或检查发现不一致时发送通知。
+          </div>
           <Form form={telegramForm} layout="vertical">
             <Form.Item
               name="telegram_bot_token"
               label="Bot Token"
             >
-              <Input.Password placeholder="输入 Telegram Bot Token" />
+              <Input.Password placeholder="输入 Telegram Bot Token" style={{ maxWidth: 480 }} />
             </Form.Item>
             <Form.Item
               name="telegram_chat_id"
               label="Chat ID"
             >
-              <Input placeholder="输入 Telegram Chat ID" />
+              <Input placeholder="输入 Telegram Chat ID" style={{ maxWidth: 480 }} />
             </Form.Item>
             <Form.Item>
               <Space>
@@ -486,19 +481,11 @@ function Settings() {
               </Space>
             </Form.Item>
           </Form>
-          <Alert
-            message={
-              <Text type="secondary">
-                获取 Bot Token：在 Telegram 中搜索 @BotFather，创建机器人后获取 Token。
-                获取 Chat ID：向机器人发送消息后，访问 https://api.telegram.org/bot&lt;TOKEN&gt;/getUpdates 获取。
-              </Text>
-            }
-            type="info"
-            showIcon
-            style={{ marginTop: 16 }}
-          />
-        </Card>
-      </Space>
+          <div className="soft-text" style={{ marginTop: 16 }}>
+            通过 @BotFather 获取 Bot Token，通过 getUpdates 获取 Chat ID。
+          </div>
+        </section>
+      </div>
     </div>
   )
 }

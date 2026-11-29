@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Table, Tag, Button, Space, Typography, Select, Modal, Form, Input, InputNumber, Switch, message, Popconfirm } from 'antd'
+import { Table, Tag, Button, Space, Select, Modal, Form, Input, InputNumber, Switch, message, Popconfirm } from 'antd'
 import { ReloadOutlined, PlusOutlined, DeleteOutlined, EditOutlined, ArrowLeftOutlined } from '@ant-design/icons'
 import { getDNSRecords, createDNSRecord, updateDNSRecord, deleteDNSRecord } from '../api/client'
 import type { DNSRecord } from '../types'
 
-const { Title } = Typography
 
 const RECORD_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS', 'SRV', 'CAA', 'PTR']
 
@@ -124,7 +123,7 @@ function DnsRecords() {
       title: '操作',
       key: 'actions',
       render: (_: unknown, record: DNSRecord) => (
-        <Space>
+        <Space className="row-actions">
           <Button type="link" size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)}>
             编辑
           </Button>
@@ -141,12 +140,12 @@ function DnsRecords() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-        <Space>
+      <div className="page-header">
+        <div className="page-actions">
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/zones')}>返回</Button>
-          <Title level={4} style={{ margin: 0 }}>DNS 记录</Title>
-        </Space>
-        <Space>
+          <h1 className="page-title">DNS 记录</h1>
+        </div>
+        <div className="page-actions">
           <Select
             placeholder="筛选类型"
             allowClear
@@ -157,7 +156,7 @@ function DnsRecords() {
           />
           <Button icon={<ReloadOutlined />} onClick={fetchRecords} loading={loading}>刷新</Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>添加记录</Button>
-        </Space>
+        </div>
       </div>
 
       <Table

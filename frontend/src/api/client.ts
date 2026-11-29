@@ -72,7 +72,7 @@ api.interceptors.response.use(
         window.location.href = '/change-password'
       }
     }
-    const message = serverMessage || error.message || '请求失败'
+    const message = serverMessage || (error.response ? `请求失败（${error.response.status}）` : '网络异常，请检查服务是否已启动')
     return Promise.reject(new Error(message))
   }
 )

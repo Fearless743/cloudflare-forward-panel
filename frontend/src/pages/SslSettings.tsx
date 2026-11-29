@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Card, Radio, Button, Typography, Space, message, Spin, Alert } from 'antd'
+import { Radio, Button, Space, message, Spin, Alert } from 'antd'
 import { ArrowLeftOutlined, SaveOutlined } from '@ant-design/icons'
 import { getSSLSettings, updateSSLSettings } from '../api/client'
-
-const { Title, Text, Paragraph } = Typography
 
 const SSL_MODES = [
   { value: 'off', label: '关闭', description: '不加密' },
@@ -57,11 +55,11 @@ function SslSettings() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-        <Space>
+      <div className="page-header">
+        <div className="page-actions">
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/zones')}>返回</Button>
-          <Title level={4} style={{ margin: 0 }}>SSL/TLS 设置</Title>
-        </Space>
+          <h1 className="page-title">SSL/TLS</h1>
+        </div>
         <Button
           type="primary"
           icon={<SaveOutlined />}
@@ -69,53 +67,41 @@ function SslSettings() {
           loading={saving}
           disabled={selectedValue === currentValue}
         >
-          保存设置
+          保存
         </Button>
       </div>
 
       <Spin spinning={loading}>
-        <Card>
-          <Title level={5}>加密模式</Title>
-          <Paragraph type="secondary">
-            选择 Cloudflare 与源站之间的加密方式
-          </Paragraph>
+        <Radio.Group
+          value={selectedValue}
+          onChange={(e) => setSelectedValue(e.target.value)}
+          style={{ width: '100%' }}
+        >
+          <Space direction="vertical" style={{ width: '100%' }}>
+            {SSL_MODES.map((mode) => (
+              <div
+                key={mode.value}
+                onClick={() => setSelectedValue(mode.value)}
+                style={{
+                  padding: '16px 24px',
+                  border: selectedValue === mode.value ? '1px solid var(--accent)' : '1px solid var(--border)',
+                  borderRadius: 12,
+                  cursor: 'pointer',
+                }}
+              >
+                <Radio value={mode.value}>
+                  <span className="strong-text">{mode.label}</span>
+                  <br />
+                  <span className="soft-text">{mode.description}</span>
+                </Radio>
+              </div>
+            ))}
+          </Space>
+        </Radio.Group>
 
-          <Radio.Group
-            value={selectedValue}
-            onChange={(e) => setSelectedValue(e.target.value)}
-            style={{ width: '100%' }}
-          >
-            <Space direction="vertical" style={{ width: '100%' }}>
-              {SSL_MODES.map((mode) => (
-                <Card
-                  key={mode.value}
-                  size="small"
-                  hoverable
-                  style={{
-                    borderColor: selectedValue === mode.value ? '#1677ff' : undefined,
-                  }}
-                  onClick={() => setSelectedValue(mode.value)}
-                >
-                  <Radio value={mode.value}>
-                    <Text strong>{mode.label}</Text>
-                    <br />
-                    <Text type="secondary">{mode.description}</Text>
-                  </Radio>
-                </Card>
-              ))}
-            </Space>
-          </Radio.Group>
-
-          {currentValue === 'strict' && (
-            <Alert
-              message="当前使用严格模式"
-              description="源站需要有效的 SSL 证书（Let's Encrypt 或 Cloudflare Origin CA）"
-              type="info"
-              showIcon
-              style={{ marginTop: 16 }}
-            />
-          )}
-        </Card>
+        {currentValue === 'strict' && (
+          <Alert message="源站需要有效的 SSL 证书" type="info" showIcon style={{ marginTop: 24 }} />
+        )}
       </Spin>
     </div>
   )

@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
+import { Suspense, useState, useEffect } from 'react'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
-import { Layout as AntLayout, Menu, Typography, Dropdown, Avatar, Space } from 'antd'
+import { Layout as AntLayout, Menu, Dropdown, Avatar, Space, Typography } from 'antd'
 import {
   GlobalOutlined,
   ClusterOutlined,
@@ -13,7 +13,7 @@ import {
 } from '@ant-design/icons'
 
 const { Header, Sider, Content } = AntLayout
-const { Title } = Typography
+const { Text } = Typography
 
 function Layout() {
   const [collapsed, setCollapsed] = useState(false)
@@ -34,7 +34,6 @@ function Layout() {
     navigate('/login')
   }
 
-  // 所有登录用户可见
   const menuItems = [
     {
       key: '/forward-rules',
@@ -43,7 +42,6 @@ function Layout() {
     },
   ]
 
-  // 以下仅管理员可见
   if (user?.role === 'admin') {
     menuItems.push({
       key: '/zones',
@@ -67,7 +65,6 @@ function Layout() {
     })
   }
 
-  // 从 URL 中提取 zoneId 并添加子菜单
   const zoneMatch = location.pathname.match(/\/zones\/([^/]+)/)
   const currentZoneId = zoneMatch?.[1]
 
@@ -88,60 +85,66 @@ function Layout() {
   ]
 
   return (
-    <AntLayout style={{ minHeight: '100vh' }}>
+    <AntLayout style={{ minHeight: '100vh', background: '#fff' }}>
       <Sider
         collapsible
         collapsed={collapsed}
         onCollapse={setCollapsed}
-        theme="dark"
+        width={224}
+        collapsedWidth={80}
+        style={{ background: '#fff', borderRight: '1px solid #ececec' }}
       >
-        <div style={{ padding: '16px', textAlign: 'center' }}>
-          <Title level={4} style={{ color: '#fff', margin: 0 }}>
+        <div style={{ height: 72, display: 'flex', alignItems: 'center', padding: '0 24px' }}>
+          <Text strong style={{ fontSize: 18, color: '#181818', whiteSpace: 'nowrap' }}>
             {collapsed ? 'CF' : 'CF Panel'}
-          </Title>
+          </Text>
         </div>
         <Menu
-          theme="dark"
           mode="inline"
           selectedKeys={[getSelectedKey()]}
-          onClick={({ key }) => {
-            navigate(key)
-          }}
+          onClick={({ key }) => navigate(key)}
           items={menuItems}
+          style={{ background: '#fff', borderInlineEnd: 'none' }}
         />
 
         {currentZoneId && (
-          <>
-            <div style={{ padding: '8px 16px', color: 'rgba(255,255,255,0.45)', fontSize: 12 }}>
-              {collapsed ? '' : '当前域名'}
-            </div>
-            <Menu
-              theme="dark"
-              mode="inline"
-              selectedKeys={[getSelectedKey()]}
-              onClick={({ key }) => {
-                navigate(`/zones/${currentZoneId}/${key}`)
-              }}
-              items={[
-                { key: 'dns', icon: <ClusterOutlined />, label: 'DNS 记录' },
-                { key: 'ssl', icon: <SafetyCertificateOutlined />, label: 'SSL/TLS' },
-              ]}
-            />
-          </>
+          <Menu
+            mode="inline"
+            selectedKeys={[getSelectedKey()]}
+            onClick={({ key }) => navigate(`/zones/${currentZoneId}/${key}`)}
+            items={[
+              { key: 'dns', icon: <ClusterOutlined />, label: 'DNS 记录' },
+              { key: 'ssl', icon: <SafetyCertificateOutlined />, label: 'SSL/TLS' },
+            ]}
+            style={{ background: '#fff', borderInlineEnd: 'none' }}
+          />
         )}
       </Sider>
       <AntLayout>
-        <Header style={{ padding: '0 24px', background: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Title level={4} style={{ margin: 0 }}>Cloudflare 转发面板</Title>
+        <Header
+          style={{
+            height: 72,
+            padding: '0 40px',
+            background: '#fff',
+            borderBottom: '1px solid #ececec',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+          }}
+        >
           <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
             <Space style={{ cursor: 'pointer' }}>
-              <Avatar icon={<UserOutlined />} />
-              <span>{user?.username || '用户'}</span>
+              <Avatar size={32} icon={<UserOutlined />} style={{ background: '#f0f0f0', color: '#6a6a6a' }} />
+              <Text>{user?.username || '用户'}</Text>
             </Space>
           </Dropdown>
         </Header>
-        <Content style={{ margin: '24px 16px', padding: 24, background: '#fff', borderRadius: 8, minHeight: 360 }}>
-          <Outlet />
+        <Content style={{ minHeight: 360 }}>
+          <div className="page">
+            <Suspense fallback={<div className="soft-text" style={{ padding: 32 }}>加载中…</div>}>
+              <Outlet />
+            </Suspense>
+          </div>
         </Content>
       </AntLayout>
     </AntLayout>

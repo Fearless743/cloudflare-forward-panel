@@ -1,16 +1,72 @@
+import { lazy } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
 import Layout from './components/Layout'
 import Login from './pages/Login'
 import ChangePassword from './pages/ChangePassword'
-import Zones from './pages/Zones'
-import DnsRecords from './pages/DnsRecords'
-import ForwardRules from './pages/ForwardRules'
-import SslSettings from './pages/SslSettings'
-import Accounts from './pages/Accounts'
-import Users from './pages/Users'
-import Settings from './pages/Settings'
+
+// 业务页面按需加载，减小首屏体积
+const Zones = lazy(() => import('./pages/Zones'))
+const DnsRecords = lazy(() => import('./pages/DnsRecords'))
+const ForwardRules = lazy(() => import('./pages/ForwardRules'))
+const SslSettings = lazy(() => import('./pages/SslSettings'))
+const Accounts = lazy(() => import('./pages/Accounts'))
+const Users = lazy(() => import('./pages/Users'))
+const Settings = lazy(() => import('./pages/Settings'))
+
+// 设计 token：90% 中性色 + 10% 单一强调色，间距遵循 4px 网格
+const appTheme = {
+  token: {
+    colorPrimary: '#f6821f',
+    colorText: '#181818',
+    colorTextSecondary: '#6a6a6a',
+    colorTextTertiary: '#8c8c8c',
+    colorBgContainer: '#ffffff',
+    colorBgLayout: '#ffffff',
+    colorBorder: '#ececec',
+    colorBorderSecondary: '#ececec',
+    fontFamily: "'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    fontSize: 14,
+    borderRadius: 8,
+    borderRadiusSM: 8,
+    borderRadiusLG: 12,
+    borderRadiusXS: 4,
+    controlHeight: 40,
+    controlHeightSM: 32,
+    controlHeightLG: 48,
+    boxShadow: 'none',
+  },
+  components: {
+    Button: {
+      defaultShadow: 'none',
+      primaryShadow: 'none',
+      dangerShadow: 'none',
+    },
+    Table: {
+      headerBg: '#fafafa',
+      headerColor: '#6a6a6a',
+      headerSplitColor: 'transparent',
+      borderColor: '#ececec',
+      rowHoverBg: '#fafafa',
+      cellPaddingBlock: 12,
+      cellPaddingInline: 16,
+    },
+    Card: {
+      headerFontSize: 18,
+      headerFontWeight: 600,
+    },
+    Menu: {
+      itemBorderRadius: 8,
+    },
+    Input: {
+      activeShadow: 'none',
+    },
+    Select: {
+      optionSelectedBg: 'rgba(246, 130, 31, 0.08)',
+    },
+  },
+}
 
 // 路由守卫
 function PrivateRoute({ children }: { children: React.ReactNode }) {
@@ -23,7 +79,7 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
 
 function App() {
   return (
-    <ConfigProvider locale={zhCN}>
+    <ConfigProvider locale={zhCN} theme={appTheme}>
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
