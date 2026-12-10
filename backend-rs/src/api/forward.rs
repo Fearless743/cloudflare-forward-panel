@@ -1291,10 +1291,15 @@ async fn choose_best_zone(state: &AppState, zones: &[Zone]) -> FResult<Zone> {
         ));
     }
 
+    let detail = counted
+        .iter()
+        .map(|(zone, count)| format!("{}(CF {} 条)", zone.name, count))
+        .collect::<Vec<_>>()
+        .join("、");
     pick_zone_with_capacity(counted).ok_or_else(|| {
-        ApiError::bad_request(
-            "所有可用域名均已达到 Cloudflare Origin Rules 上限（每域名 10 条），请删除部分转发规则或更换套餐",
-        )
+        ApiError::bad_request(format!(
+            "所有可用域名在 Cloudflare 侧均已达到 Origin Rules 上限（每域名 10 条）。各域名实际规则数：{detail}。该数量包含面板外手工规则和残留规则，请到 Cloudflare 后台清理，或删除部分转发规则 / 更换套餐"
+        ))
     })
 }
 
@@ -1373,11 +1378,23 @@ pub async fn update_forward_rule(
     }
 
     let port_changed = req.origin_port != local_rule.origin_port;
-    // 编辑时清空域名又改端口：视为「自动重新分配」，挑一个未满的域名，
-    // 否则原域名可能已被 Cloudflare Origin Rules 占满，导致改端口保存失败。
+    // 编辑时清空域名又改端口：视为「自动重新分配」。
+    // 优先复用已有目标端口规则的域名——合并表达式不需要新建 CF 规则，即使该域名规则数已满也能成功；
+    // 没有可复用的域名再挑一个未满的。
     let requested_zone_id = if req.zone_id.is_empty() && port_changed {
         let zones = available_local_zones_for_user(&state, claims.user_id).await?;
-        choose_best_zone(&state, &zones).await?.cf_id
+        let zone_ids: Vec<String> = zones.iter().map(|z| z.cf_id.clone()).collect();
+        match find_existing_rule_for_port_in_zones(
+            &state,
+            req.origin_port,
+            &zone_ids,
+            local_rule.id,
+        )
+        .await?
+        {
+            Some(existing) => existing.zone_id,
+            None => choose_best_zone(&state, &zones).await?.cf_id,
+        }
     } else {
         req.zone_id.clone()
     };
