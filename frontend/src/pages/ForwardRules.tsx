@@ -420,7 +420,7 @@ function ForwardRules() {
           <Form.Item
             name="zone_id"
             label="域名"
-            tooltip="不选则自动选择 Cloudflare 侧规则数最少的域名；编辑时清空则保持当前域名"
+            tooltip="不选则自动选择 Cloudflare 侧规则数最少且未满的域名；编辑时清空并改端口会自动重新分配域名"
           >
             <Select
               allowClear

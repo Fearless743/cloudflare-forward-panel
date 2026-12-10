@@ -1218,6 +1218,30 @@ pub async fn create_forward_rule(
     Ok(ok_json(json!({ "success": true, "result": local_rule })))
 }
 
+/// Cloudflare 每个 Zone 的 http_request_origin 规则上限（超出报 [50001] / [20217]）。
+const ORIGIN_RULES_PER_ZONE_LIMIT: usize = 10;
+
+/// 从已统计规则数的域名中挑一个有容量的：优先「已有规则但最少」，否则挑空的。
+/// 已满的域名跳过，避免新建 Origin Rule 时撞上 Cloudflare 上限。
+fn pick_zone_with_capacity(counted: Vec<(Zone, usize)>) -> Option<Zone> {
+    let mut empty = None;
+    let mut best_used: Option<(Zone, usize)> = None;
+    for (zone, count) in counted {
+        if count == 0 {
+            if empty.is_none() {
+                empty = Some(zone);
+            }
+        } else if count < ORIGIN_RULES_PER_ZONE_LIMIT
+            && best_used.as_ref().is_none_or(|(_, best)| count < *best)
+        {
+            best_used = Some((zone, count));
+        }
+    }
+    best_used
+        .map(|(zone, _)| zone)
+        .or(empty)
+}
+
 /// 自动选择域名：优先使用「已有规则但最少」的域名，否则使用规则数为 0 的域名。
 async fn choose_best_zone(state: &AppState, zones: &[Zone]) -> FResult<Zone> {
     if zones.is_empty() {
@@ -1267,16 +1291,11 @@ async fn choose_best_zone(state: &AppState, zones: &[Zone]) -> FResult<Zone> {
         ));
     }
 
-    let used: Vec<&(Zone, usize)> = counted.iter().filter(|(_, count)| *count > 0).collect();
-    if let Some(best) = used.into_iter().min_by_key(|item| item.1) {
-        return Ok(best.0.clone());
-    }
-    // 没有已使用域名：返回第一个规则数为 0 的域名
-    counted
-        .into_iter()
-        .find(|(_, count)| *count == 0)
-        .map(|(zone, _)| zone)
-        .ok_or_else(|| ApiError::bad_request("没有可用的域名，请联系管理员分配域名或解除账号封禁"))
+    pick_zone_with_capacity(counted).ok_or_else(|| {
+        ApiError::bad_request(
+            "所有可用域名均已达到 Cloudflare Origin Rules 上限（每域名 10 条），请删除部分转发规则或更换套餐",
+        )
+    })
 }
 
 async fn add_hostname_to_rule(
@@ -1354,7 +1373,15 @@ pub async fn update_forward_rule(
     }
 
     let port_changed = req.origin_port != local_rule.origin_port;
-    let zone_changed = !req.zone_id.is_empty() && req.zone_id != local_rule.zone_id;
+    // 编辑时清空域名又改端口：视为「自动重新分配」，挑一个未满的域名，
+    // 否则原域名可能已被 Cloudflare Origin Rules 占满，导致改端口保存失败。
+    let requested_zone_id = if req.zone_id.is_empty() && port_changed {
+        let zones = available_local_zones_for_user(&state, claims.user_id).await?;
+        choose_best_zone(&state, &zones).await?.cf_id
+    } else {
+        req.zone_id.clone()
+    };
+    let zone_changed = !requested_zone_id.is_empty() && requested_zone_id != local_rule.zone_id;
 
     if port_changed || zone_changed {
         reconfigure_forward_rule(
@@ -1363,7 +1390,7 @@ pub async fn update_forward_rule(
             req.origin_port,
             &req.origin_host,
             req.enabled,
-            &req.zone_id,
+            &requested_zone_id,
         )
         .await?;
 
@@ -3490,6 +3517,28 @@ mod tests {
             parse_hostname_list(&expr),
             vec!["a.example.com", "b.example.com"]
         );
+    }
+
+    #[test]
+    fn pick_zone_skips_full_zones() {
+        let zone = |name: &str| Zone {
+            name: name.to_string(),
+            ..Default::default()
+        };
+        let counted = vec![
+            (zone("full.example"), ORIGIN_RULES_PER_ZONE_LIMIT),
+            (zone("busy.example"), 5),
+            (zone("idle.example"), 0),
+        ];
+        let picked = pick_zone_with_capacity(counted).expect("应挑到未满的域名");
+        assert_eq!(picked.name, "busy.example");
+
+        let all_full = vec![
+            (zone("a.example"), ORIGIN_RULES_PER_ZONE_LIMIT),
+            (zone("b.example"), ORIGIN_RULES_PER_ZONE_LIMIT + 1),
+        ];
+        assert!(pick_zone_with_capacity(all_full).is_none());
+        assert!(pick_zone_with_capacity(vec![(zone("empty.example"), 0)]).is_some());
     }
 
     #[test]
